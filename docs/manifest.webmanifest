@@ -1,0 +1,66 @@
+{
+  "id": "/",
+  "name": "converters.dev — Browser-Native Converters",
+  "short_name": "converters.dev",
+  "description": "Fast, 100% client-side developer and utility converters for dates, encoding, data formats, colors, units, math, networking, and cryptography.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f7f6f2",
+  "theme_color": "#0d6e6e",
+  "categories": ["developer", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Unix Timestamp ↔ Date",
+      "short_name": "Unix Time",
+      "url": "/#date-time/unix-timestamp",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Base64 & Base64URL",
+      "short_name": "Base64",
+      "url": "/#encoding/base64",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "JSON ↔ YAML",
+      "short_name": "JSON/YAML",
+      "url": "/#data-formats/json-yaml",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "X.509 PEM Decoder",
+      "short_name": "X.509 Cert",
+      "url": "/#crypto-tokens/x509-decoder",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
