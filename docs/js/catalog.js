@@ -347,12 +347,12 @@ export const CATEGORIES = [
     priority: 14,
     description: 'Deterministic financial rate, unit, tax, and margin converters.',
     converters: [
-      { id: 'salary-wage', name: 'Annual ↔ Monthly / Biweekly / Weekly / Hourly', short: 'Convert compensation across pay periods with custom hours/week', keywords: ['salary', 'hourly', 'wage'] },
-      { id: 'apr-apy', name: 'APR ↔ APY (Effective Annual Rate)', short: 'Convert nominal and effective interest rates across compounding periods', keywords: ['apr', 'apy', 'interest', 'compound'] },
-      { id: 'basis-points', name: 'Basis Points (bps) ↔ Percentage / Decimal', short: 'Convert 1 bps = 0.01% = 0.0001 instantly', keywords: ['bps', 'basis', 'yield'] },
-      { id: 'vat-tax', name: 'Tax / VAT Exclusive ↔ Inclusive Price', short: 'Extract or apply sales tax / VAT cleanly', keywords: ['vat', 'tax', 'gst'] },
-      { id: 'markup-margin', name: 'Markup ↔ Profit Margin', short: 'Convert between cost-based markup % and revenue-based margin %', keywords: ['markup', 'margin', 'pricing'] },
-      { id: 'crypto-units', name: 'Crypto Units (BTC ↔ Sats, ETH ↔ Gwei ↔ Wei)', short: 'Exact BigInt denomination conversion without network calls', keywords: ['satoshi', 'wei', 'gwei', 'btc', 'eth'] },
+      { id: 'salary-wage', name: 'Annual ↔ Monthly / Biweekly / Weekly / Hourly', short: 'Convert compensation across pay periods with custom hours/week', keywords: ['salary', 'hourly', 'wage'], implemented: true },
+      { id: 'apr-apy', name: 'APR ↔ APY (Effective Annual Rate)', short: 'Convert nominal and effective interest rates across compounding periods', keywords: ['apr', 'apy', 'interest', 'compound'], implemented: true },
+      { id: 'basis-points', name: 'Basis Points (bps) ↔ Percentage / Decimal', short: 'Convert 1 bps = 0.01% = 0.0001 instantly', keywords: ['bps', 'basis', 'yield'], implemented: true },
+      { id: 'vat-tax', name: 'Tax / VAT Exclusive ↔ Inclusive Price', short: 'Extract or apply sales tax / VAT cleanly', keywords: ['vat', 'tax', 'gst'], implemented: true },
+      { id: 'markup-margin', name: 'Markup ↔ Profit Margin', short: 'Convert between cost-based markup % and revenue-based margin %', keywords: ['markup', 'margin', 'pricing'], implemented: true },
+      { id: 'crypto-units', name: 'Crypto Units (BTC ↔ Sats, ETH ↔ Gwei ↔ Wei)', short: 'Exact BigInt denomination conversion without network calls', keywords: ['satoshi', 'wei', 'gwei', 'btc', 'eth'], implemented: true },
     ],
   },
 ];
