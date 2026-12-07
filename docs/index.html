@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>converters.dev — Fast, Browser-Native Developer &amp; Utility Converters</title>
+    <meta
+      name="description"
+      content="Instant, 100% client-side browser converters for developers and engineers. Start with Date, Time & Scheduling: Unix timestamps, time zones, platform epochs, cron, ISO durations, calendars, ULID/UUIDv7, Snowflakes, SMPTE timecodes, and meeting overlap."
+    />
+    <link rel="canonical" href="https://converters.dev/" />
+    <meta property="og:title" content="converters.dev — Fast, Browser-Native Converters" />
+    <meta
+      property="og:description"
+      content="Instant, 100% client-side converters with zero file uploads. Date, time, encoding, data formats, colors, units, math, networking, and more."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://converters.dev/" />
+
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d6e6e'/%3E%3Cpath d='M9 12h12m0 0-3.5-3.5M21 12l-3.5 3.5M23 20H11m0 0 3.5-3.5M11 20l3.5 3.5' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="#date-time/unix-timestamp" class="brand" aria-label="converters.dev home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 9h14m0 0-4-4m4 4-4 4M19 15H5m0 0 4-4m-4 4 4 4" />
+            </svg>
+          </span>
+          <span>converters<span class="brand-tld">.dev</span></span>
+        </a>
+
+        <div class="search-wrap" role="search">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            id="global-search"
+            class="search-input"
+            type="search"
+            placeholder="Jump to converter (e.g. cron, epoch, ulid, base64, oklch)…"
+            autocomplete="off"
+            aria-label="Search all converters"
+          />
+          <span class="search-kbd" aria-hidden="true">/</span>
+          <div id="search-dropdown" class="search-dropdown" hidden></div>
+        </div>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            id="live-utc-btn"
+            class="live-utc-btn"
+            title="Click to copy current Unix timestamp (seconds)"
+          >
+            <span class="live-utc-label">UTC</span>
+            <span id="live-utc-text" class="mono">--:--:--Z</span>
+          </button>
+
+          <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle color theme"></button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="category-bar" aria-label="Converter categories">
+      <div class="category-bar-inner">
+        <div class="category-bar-head">
+          <h2 class="category-bar-title">Choose a Category</h2>
+          <span id="catalog-meta" class="category-bar-meta"></span>
+        </div>
+        <div id="category-chooser" class="category-chooser"></div>
+      </div>
+    </nav>
+
+    <main id="workspace" class="main-wrap"></main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span><strong>converters.dev</strong> — All conversions run locally in your browser. Zero tracking, zero file uploads.</span>
+        <span class="mono">GitHub Pages · /docs</span>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
