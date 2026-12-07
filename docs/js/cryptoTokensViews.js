@@ -244,7 +244,9 @@ const VIEWS = {
     const now = Math.floor(Date.now() / 1000);
     hdrEl.value = JSON.stringify({ alg: 'HS256', typ: 'JWT' }, null, 2);
     payEl.value = JSON.stringify({ sub: '1234567890', name: 'Ada Lovelace', iat: now, exp: now + 3600 }, null, 2);
-    sign();
+    if (container.dataset.hasUrlState !== '1') {
+      sign();
+    }
   },
 
   'jwk-pem'(container) {
@@ -284,7 +286,9 @@ const VIEWS = {
     jwkEl.addEventListener('input', fromJwk);
     pemEl.addEventListener('input', fromPem);
     container.querySelector('#jp-gen').addEventListener('click', genSample);
-    genSample();
+    if (container.dataset.hasUrlState !== '1') {
+      genSample();
+    }
   },
 
   'pem-der-hex'(container) {

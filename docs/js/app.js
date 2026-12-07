@@ -36,10 +36,23 @@ function esc(val) {
 const state = {
   categoryId: 'date-time',
   converterId: 'unix-timestamp',
+  urlParams: new URLSearchParams(),
   cleanupFn: null,
+  syncUrlFn: null,
   searchIndex: [],
   activeSearchIdx: -1,
 };
+
+// Derived mirror fields that are automatically recomputed from their authoritative peer
+const DERIVED_INPUT_IDS = new Set([
+  'sc-right', 'unix-date-input', 'dur-seconds', 'dur-y', 'dur-mo', 'dur-d', 'dur-h', 'dur-mi', 'dur-s',
+  'cal-jdn', 'cal-iso-week', 'tc-frames', 'tc-ms', 'col-picker', 'cn-picker', 'tw-picker', 'ansi-picker',
+  'cf-r', 'cf-g', 'cf-b', 'cf-a', 'cf-h', 'cf-s', 'cf-l', 'cf-v', 'cf-c', 'cf-m', 'cf-y', 'cf-k',
+  'cf-L', 'cf-C', 'cf-H', 'cf-w', 'kel-range', 'kel-hex', 'u-to-val', 'rom-str', 'nw-words', 'fp-hex',
+  'cx-r', 'cx-th', 'ch-sym', 'jwt-hdr', 'jwt-pay', 'jp-pem', 'utm-z', 'utm-h', 'utm-e', 'utm-n',
+  'gh-hash', 'aa-apy', 'bp-pct', 'bp-dec', 'vt-gross', 'mm-margin', 'cu-mbtc', 'cu-bits', 'cu-sat',
+  'cu-gwei', 'cu-wei', 'tz-add-select', 'mp-add-tz', 'rg-re',
+]);
 
 // Build flat search index across all categories and converters
 for (const cat of CATEGORIES) {
@@ -63,6 +76,7 @@ for (const cat of CATEGORIES) {
 const categoryChooserEl = document.getElementById('category-chooser');
 const catalogMetaEl = document.getElementById('catalog-meta');
 const workspaceEl = document.getElementById('workspace');
+const shareLinkBtn = document.getElementById('share-link-btn');
 const liveUtcTextEl = document.getElementById('live-utc-text');
 const liveUtcBtn = document.getElementById('live-utc-btn');
 const themeToggleBtn = document.getElementById('theme-toggle');
@@ -82,10 +96,10 @@ function showToast(message) {
   toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 1800);
 }
 
-async function copyText(text) {
+async function copyText(text, toastMessage = 'Copied to clipboard') {
   try {
     await navigator.clipboard.writeText(text);
-    showToast('Copied to clipboard');
+    showToast(toastMessage);
   } catch {
     const ta = document.createElement('textarea');
     ta.value = text;
@@ -95,7 +109,7 @@ async function copyText(text) {
     ta.select();
     document.execCommand('copy');
     ta.remove();
-    showToast('Copied to clipboard');
+    showToast(toastMessage);
   }
 }
 
@@ -138,7 +152,7 @@ function applyTheme(theme) {
 }
 
 /* ==========================================================================
-   Live Header UTC Clock
+   Live Header UTC Clock & Share Button
    ========================================================================== */
 
 function initLiveClock() {
@@ -151,6 +165,163 @@ function initLiveClock() {
   liveUtcBtn.addEventListener('click', () => {
     copyText(String(Math.floor(Date.now() / 1000)));
   });
+
+  shareLinkBtn?.addEventListener('click', () => {
+    if (typeof state.syncUrlFn === 'function') {
+      state.syncUrlFn({ force: true });
+    }
+    copyText(window.location.href, 'Copied shareable link');
+  });
+}
+
+/* ==========================================================================
+   Deep-Link Value Sync (Serialize & Restore Converter Inputs)
+   ========================================================================== */
+
+function getStageControls(stage) {
+  const all = [...stage.querySelectorAll('input, textarea, select')];
+  const controls = [];
+  let seenEpoch = false;
+  let seenUkey = false;
+  let primaryEl = null;
+
+  for (const el of all) {
+    if (el.readOnly || el.disabled) continue;
+    if (el.type === 'color' || el.type === 'button' || el.type === 'submit') continue;
+    if (el.dataset.bit) continue;
+    if (el.id && DERIVED_INPUT_IDS.has(el.id)) continue;
+
+    if (el.dataset.epoch) {
+      if (seenEpoch) continue;
+      seenEpoch = true;
+    }
+    if (el.dataset.ukey) {
+      if (seenUkey) continue;
+      seenUkey = true;
+    }
+
+    const rawKey = el.id || (el.dataset.epoch ? `epoch_${el.dataset.epoch}` : el.dataset.ukey ? `u_${el.dataset.ukey}` : null);
+    if (!rawKey) continue;
+
+    const isOption = el.tagName === 'SELECT' || el.type === 'checkbox';
+    if (!primaryEl && !isOption) {
+      primaryEl = el;
+    }
+    controls.push({
+      el,
+      rawKey,
+      paramKey: el === primaryEl ? 'v' : rawKey,
+      isOption,
+      isPrimary: el === primaryEl,
+    });
+  }
+  return controls;
+}
+
+function readControlValue(el) {
+  if (el.type === 'checkbox') return el.checked ? '1' : '0';
+  return el.value;
+}
+
+function writeControlValue(el, val) {
+  if (el.type === 'checkbox') {
+    const next = val === '1' || val === 'true';
+    if (el.checked !== next) {
+      el.checked = next;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return;
+  }
+  if (el.tagName === 'SELECT') {
+    if ([...el.options].some((o) => o.value === val)) {
+      el.value = val;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    return;
+  }
+  el.value = val;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function bindStageUrlSync(stage, catId, selectedId, incomingParams) {
+  const controls = getStageControls(stage);
+  const defaults = new Map(controls.map((c) => [c.paramKey, readControlValue(c.el)]));
+
+  // 1. Restore from URL query params if present
+  if (incomingParams && [...incomingParams.keys()].length > 0) {
+    // Restore options (selects / checkboxes) first so units/modes are active before values compute
+    for (const c of controls.filter((x) => x.isOption)) {
+      const val = incomingParams.get(c.paramKey) ?? incomingParams.get(c.rawKey);
+      if (val !== null) writeControlValue(c.el, val);
+    }
+    // Restore values
+    for (const c of controls.filter((x) => !x.isOption)) {
+      let val = incomingParams.get(c.paramKey) ?? incomingParams.get(c.rawKey);
+      if (val === null && c.isPrimary) {
+        val = incomingParams.get('value') ?? incomingParams.get('q');
+      }
+      if (val !== null) writeControlValue(c.el, val);
+    }
+  }
+
+  // 2. Sync user edits back into URL hash without pushing extra history entries
+  let debounceTimer = null;
+  let dirty = incomingParams && [...incomingParams.keys()].length > 0;
+
+  function syncNow({ force = false } = {}) {
+    if (!force && !dirty) return;
+    const params = new URLSearchParams();
+    const MAX_QUERY_LEN = 2000;
+
+    for (const c of controls) {
+      const cur = readControlValue(c.el);
+      const def = defaults.get(c.paramKey);
+      const shouldInclude = c.isPrimary ? (force || cur !== def || dirty) : cur !== def;
+      if (!shouldInclude) continue;
+      if (c.isPrimary && cur === '' && !force) continue;
+
+      const candidate = new URLSearchParams(params);
+      candidate.set(c.paramKey, cur);
+      if (candidate.toString().length <= MAX_QUERY_LEN) {
+        params.set(c.paramKey, cur);
+      }
+    }
+
+    const qs = params.toString();
+    const nextHash = `#${catId}/${selectedId}${qs ? `?${qs}` : ''}`;
+    if (window.location.hash !== nextHash) {
+      history.replaceState(null, '', nextHash);
+    }
+  }
+
+  function scheduleSync() {
+    dirty = true;
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => syncNow(), 150);
+  }
+
+  const onInput = () => scheduleSync();
+  const onClick = (e) => {
+    if (e.target.closest('.preset-btn, .btn, .segmented button, [data-clk], [data-slot-hour]')) {
+      setTimeout(scheduleSync, 0);
+    }
+  };
+
+  stage.addEventListener('input', onInput);
+  stage.addEventListener('change', onInput);
+  stage.addEventListener('click', onClick);
+
+  state.syncUrlFn = syncNow;
+
+  return () => {
+    clearTimeout(debounceTimer);
+    stage.removeEventListener('input', onInput);
+    stage.removeEventListener('change', onInput);
+    stage.removeEventListener('click', onClick);
+    if (state.syncUrlFn === syncNow) state.syncUrlFn = null;
+  };
 }
 
 /* ==========================================================================
@@ -188,7 +359,7 @@ function renderCategoryChooser() {
   });
 }
 
-async function mountCategoryConverter(catId, selectedId, stage, seq) {
+async function mountCategoryConverter(catId, selectedId, stage, seq, incomingParams) {
   try {
     let renderer = loadedRenderers.get(catId);
     if (!renderer) {
@@ -199,8 +370,14 @@ async function mountCategoryConverter(catId, selectedId, stage, seq) {
       loadedRenderers.set(catId, renderer);
     }
     if (seq !== renderSeq) return;
-    const cleanup = renderer(selectedId, stage);
-    if (typeof cleanup === 'function') state.cleanupFn = cleanup;
+    const hasUrlState = incomingParams && [...incomingParams.keys()].length > 0;
+    stage.dataset.hasUrlState = hasUrlState ? '1' : '0';
+    const viewCleanup = renderer(selectedId, stage);
+    const syncCleanup = bindStageUrlSync(stage, catId, selectedId, incomingParams);
+    state.cleanupFn = () => {
+      syncCleanup();
+      if (typeof viewCleanup === 'function') viewCleanup();
+    };
   } catch (err) {
     if (seq !== renderSeq) return;
     stage.innerHTML = `<div class="error-banner">Failed to load converter: ${esc(err?.message || err)}</div>`;
@@ -272,7 +449,9 @@ function renderWorkspace() {
     });
 
     const stage = workspaceEl.querySelector('#converter-stage');
-    mountCategoryConverter(cat.id, selectedId, stage, seq);
+    const params = state.urlParams;
+    state.urlParams = new URLSearchParams();
+    mountCategoryConverter(cat.id, selectedId, stage, seq, params);
   } else {
     workspaceEl.innerHTML = `
       <div class="category-hero">
@@ -318,27 +497,34 @@ function renderWorkspace() {
 }
 
 /* ==========================================================================
-   Hash Routing
+   Hash Routing (with Deep-Link Query Parameters)
    ========================================================================== */
 
 function parseHash() {
-  const hash = window.location.hash.replace(/^#\/?/, '');
-  if (!hash) return { categoryId: 'date-time', converterId: 'unix-timestamp' };
-  const [catId, convId] = hash.split('/');
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  const qIdx = raw.indexOf('?');
+  const path = qIdx === -1 ? raw : raw.slice(0, qIdx);
+  const hashParams = qIdx === -1 ? new URLSearchParams() : new URLSearchParams(raw.slice(qIdx + 1));
+  const params = [...hashParams.keys()].length > 0 ? hashParams : new URLSearchParams(window.location.search);
+
+  if (!path) return { categoryId: 'date-time', converterId: 'unix-timestamp', params };
+  const [catId, convId] = path.split('/');
   const cat = findCategory(catId);
-  if (!cat) return { categoryId: 'date-time', converterId: 'unix-timestamp' };
+  if (!cat) return { categoryId: 'date-time', converterId: 'unix-timestamp', params };
   if (convId && findConverter(cat.id, convId)) {
-    return { categoryId: cat.id, converterId: convId };
+    return { categoryId: cat.id, converterId: convId, params };
   }
   const firstImpl = cat.converters.find((c) => c.implemented);
-  return { categoryId: cat.id, converterId: firstImpl ? firstImpl.id : null };
+  return { categoryId: cat.id, converterId: firstImpl ? firstImpl.id : null, params };
 }
 
-function navigate(categoryId, converterId = null, pushHash = true) {
+function navigate(categoryId, converterId = null, pushHash = true, params = new URLSearchParams()) {
   state.categoryId = categoryId;
   state.converterId = converterId;
+  state.urlParams = params instanceof URLSearchParams ? params : new URLSearchParams();
   if (pushHash) {
-    const nextHash = converterId ? `#${categoryId}/${converterId}` : `#${categoryId}`;
+    const qs = state.urlParams.toString();
+    const nextHash = converterId ? `#${categoryId}/${converterId}${qs ? `?${qs}` : ''}` : `#${categoryId}`;
     if (window.location.hash !== nextHash) {
       window.location.hash = nextHash;
       return; // hashchange listener will render
@@ -349,8 +535,8 @@ function navigate(categoryId, converterId = null, pushHash = true) {
 }
 
 window.addEventListener('hashchange', () => {
-  const { categoryId, converterId } = parseHash();
-  navigate(categoryId, converterId, false);
+  const { categoryId, converterId, params } = parseHash();
+  navigate(categoryId, converterId, false, params);
 });
 
 /* ==========================================================================
@@ -461,4 +647,4 @@ initLiveClock();
 initSearch();
 
 const initial = parseHash();
-navigate(initial.categoryId, initial.converterId, false);
+navigate(initial.categoryId, initial.converterId, false, initial.params);

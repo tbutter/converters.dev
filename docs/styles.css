@@ -1404,7 +1404,7 @@ a:hover {
     gap: 10px;
   }
 
-  .live-utc-btn {
+  #live-utc-btn {
     display: none;
   }
 
