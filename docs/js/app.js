@@ -4,7 +4,26 @@
  */
 
 import { CATEGORIES, findCategory, findConverter, getCatalogStats } from './catalog.js';
-import { renderDateTimeConverter } from './dateTimeViews.js';
+
+const CATEGORY_LOADERS = {
+  'date-time': () => import('./dateTimeViews.js').then((m) => m.renderDateTimeConverter),
+  encoding: () => import('./encodingViews.js').then((m) => m.renderEncodingConverter),
+  'data-formats': () => import('./dataFormatsViews.js').then((m) => m.renderDataFormatsConverter),
+  color: () => import('./colorViews.js').then((m) => m.renderColorConverter),
+  units: () => import('./unitsViews.js').then((m) => m.renderUnitsConverter),
+  'numbers-math': () => import('./numbersMathViews.js').then((m) => m.renderNumbersMathConverter),
+  networking: () => import('./networkingViews.js').then((m) => m.renderNetworkingConverter),
+  'text-strings': () => import('./textStringsViews.js').then((m) => m.renderTextStringsConverter),
+  'developer-code': () => import('./developerCodeViews.js').then((m) => m.renderDeveloperCodeConverter),
+  'schemas-api': () => import('./schemasApiViews.js').then((m) => m.renderSchemasApiConverter),
+  'crypto-tokens': () => import('./cryptoTokensViews.js').then((m) => m.renderCryptoTokensConverter),
+  markup: () => import('./markupViews.js').then((m) => m.renderMarkupConverter),
+  geo: () => import('./geoViews.js').then((m) => m.renderGeoConverter),
+  finance: () => import('./financeViews.js').then((m) => m.renderFinanceConverter),
+};
+
+const loadedRenderers = new Map();
+let renderSeq = 0;
 
 function esc(val) {
   return String(val ?? '')
@@ -140,7 +159,7 @@ function initLiveClock() {
 
 function renderCategoryChooser() {
   const stats = getCatalogStats();
-  catalogMetaEl.textContent = `${stats.implemented} live now · ${stats.total} browser-native tools across ${stats.categories} categories (zero file uploads)`;
+  catalogMetaEl.textContent = `${stats.implemented} of ${stats.total} browser-native tools live across ${stats.categories} categories (zero file uploads)`;
 
   categoryChooserEl.innerHTML = CATEGORIES.map((cat) => {
     const liveCount = cat.converters.filter((c) => c.implemented).length;
@@ -169,16 +188,35 @@ function renderCategoryChooser() {
   });
 }
 
+async function mountCategoryConverter(catId, selectedId, stage, seq) {
+  try {
+    let renderer = loadedRenderers.get(catId);
+    if (!renderer) {
+      stage.innerHTML = `<div style="padding:24px;color:var(--ink-muted);font-size:0.9rem">Loading converter module…</div>`;
+      const loader = CATEGORY_LOADERS[catId];
+      if (!loader) throw new Error(`No loader registered for ${catId}`);
+      renderer = await loader();
+      loadedRenderers.set(catId, renderer);
+    }
+    if (seq !== renderSeq) return;
+    const cleanup = renderer(selectedId, stage);
+    if (typeof cleanup === 'function') state.cleanupFn = cleanup;
+  } catch (err) {
+    if (seq !== renderSeq) return;
+    stage.innerHTML = `<div class="error-banner">Failed to load converter: ${esc(err?.message || err)}</div>`;
+  }
+}
+
 function renderWorkspace() {
   if (typeof state.cleanupFn === 'function') {
     state.cleanupFn();
     state.cleanupFn = null;
   }
 
+  const seq = ++renderSeq;
   const cat = findCategory(state.categoryId) || CATEGORIES[0];
   const liveCount = cat.converters.filter((c) => c.implemented).length;
 
-  // Update page title for SEO / browser tab clarity
   const activeConv = state.converterId ? cat.converters.find((c) => c.id === state.converterId) : null;
   document.title = activeConv && activeConv.implemented
     ? `${activeConv.name} — converters.dev`
@@ -234,9 +272,7 @@ function renderWorkspace() {
     });
 
     const stage = workspaceEl.querySelector('#converter-stage');
-    if (cat.id === 'date-time') {
-      state.cleanupFn = renderDateTimeConverter(selectedId, stage);
-    }
+    mountCategoryConverter(cat.id, selectedId, stage, seq);
   } else {
     workspaceEl.innerHTML = `
       <div class="category-hero">
