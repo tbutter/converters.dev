@@ -272,6 +272,41 @@ export function convertLinear(setKey, value, fromId, toId) {
   return base / to.factor;
 }
 
+export function calculateBandwidthFromTransfer(sizeVal, sizeUnitId, timeVal, timeUnitId, targetBwUnitId = 'mbps') {
+  const bytes = convertLinear('digital-storage', sizeVal, sizeUnitId, 'B');
+  const seconds = convertLinear('time-units', timeVal, timeUnitId, 's');
+  if (!Number.isFinite(bytes) || !Number.isFinite(seconds) || seconds <= 0 || bytes < 0) return NaN;
+  const bps = (bytes * 8) / seconds;
+  return convertLinear('bandwidth', bps, 'bps', targetBwUnitId);
+}
+
+export function calculateTransferTime(sizeVal, sizeUnitId, bwVal, bwUnitId, targetTimeUnitId = 's') {
+  const bytes = convertLinear('digital-storage', sizeVal, sizeUnitId, 'B');
+  const bps = convertLinear('bandwidth', bwVal, bwUnitId, 'bps');
+  if (!Number.isFinite(bytes) || !Number.isFinite(bps) || bps <= 0 || bytes < 0) return NaN;
+  const seconds = (bytes * 8) / bps;
+  return convertLinear('time-units', seconds, 's', targetTimeUnitId);
+}
+
+export function formatDurationHuman(totalSeconds) {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '—';
+  if (totalSeconds === 0) return '0 s';
+  if (totalSeconds < 1) return `${formatNumber(totalSeconds * 1000)} ms`;
+  if (totalSeconds < 60) return `${Number(totalSeconds.toFixed(2))} s`;
+  const days = Math.floor(totalSeconds / 86400);
+  let rem = totalSeconds - days * 86400;
+  const hrs = Math.floor(rem / 3600);
+  rem -= hrs * 3600;
+  const mins = Math.floor(rem / 60);
+  const secs = Number((rem - mins * 60).toFixed(1));
+  const parts = [];
+  if (days) parts.push(`${days}d`);
+  if (hrs) parts.push(`${hrs}h`);
+  if (mins) parts.push(`${mins}m`);
+  if (secs || !parts.length) parts.push(`${secs}s`);
+  return parts.join(' ');
+}
+
 /* ==========================================================================
    NON-LINEAR & SPECIALIZED UNIT CONVERTERS
    ========================================================================== */

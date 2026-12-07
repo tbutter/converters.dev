@@ -10,11 +10,24 @@ function mountLinearUnitView(container, setKey) {
   const opts = (selected) =>
     set.units.map((u) => `<option value="${u.id}" ${u.id === selected ? 'selected' : ''}>${esc(u.label)}</option>`).join('');
 
+  const isBandwidth = setKey === 'bandwidth';
+  const storageOpts = isBandwidth
+    ? U.LINEAR_UNIT_SETS['digital-storage'].units
+        .map((u) => `<option value="${u.id}" ${u.id === 'gb' ? 'selected' : ''}>${esc(u.label)}</option>`)
+        .join('')
+    : '';
+  const timeOpts = isBandwidth
+    ? U.LINEAR_UNIT_SETS['time-units'].units
+        .filter((u) => ['ms', 's', 'min', 'hr', 'day', 'wk'].includes(u.id))
+        .map((u) => `<option value="${u.id}" ${u.id === 's' ? 'selected' : ''}>${esc(u.label)}</option>`)
+        .join('')
+    : '';
+
   container.innerHTML = `
     <div class="stage-header">
       <div>
         <h2>${esc(set.title)}</h2>
-        <p>${esc(set.description)}</p>
+        <p>${esc(set.description)}${isBandwidth ? ' Or enter a data size and transfer duration to calculate required bandwidth.' : ''}</p>
       </div>
     </div>
 
@@ -39,6 +52,42 @@ function mountLinearUnitView(container, setKey) {
       </div>
     </div>
 
+    ${
+      isBandwidth
+        ? `
+      <div class="section-gap">
+        <h3 class="section-label">Calculate from Data Size &amp; Transfer Time</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label class="field-label" for="bw-size-val">Data Size</label>
+            <div class="input-row">
+              <input id="bw-size-val" class="input input-lg mono" type="number" min="0" step="any" value="1" />
+              <select id="bw-size-unit" class="select input-lg" style="max-width:210px">${storageOpts}</select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="bw-time-val">
+              <span>Transfer Time</span>
+              <span class="field-hint mono" id="bw-time-human">1m 20s</span>
+            </label>
+            <div class="input-row">
+              <input id="bw-time-val" class="input input-lg mono" type="number" min="0" step="any" value="80" />
+              <select id="bw-time-unit" class="select input-lg" style="max-width:180px">${timeOpts}</select>
+            </div>
+          </div>
+        </div>
+        <div class="preset-row">
+          <button type="button" class="preset-btn" data-bw-size="1" data-bw-sunit="gb" data-bw-time="10" data-bw-tunit="s">1 GB in 10 s</button>
+          <button type="button" class="preset-btn" data-bw-size="50" data-bw-sunit="gb" data-bw-time="1" data-bw-tunit="hr">50 GB in 1 hr</button>
+          <button type="button" class="preset-btn" data-bw-size="1" data-bw-sunit="tb" data-bw-time="24" data-bw-tunit="hr">1 TB in 24 hr</button>
+          <button type="button" class="preset-btn" data-bw-size="100" data-bw-sunit="mib" data-bw-time="5" data-bw-tunit="s">100 MiB in 5 s</button>
+        </div>
+      </div>
+    `
+        : ''
+    }
+
     <div class="section-gap">
       <h3 class="section-label">All Equivalent Units</h3>
       <div class="kv-list" id="u-all-rows"></div>
@@ -51,6 +100,23 @@ function mountLinearUnitView(container, setKey) {
   const toUnit = container.querySelector('#u-to-unit');
   const rowsEl = container.querySelector('#u-all-rows');
 
+  const sizeValEl = container.querySelector('#bw-size-val');
+  const sizeUnitEl = container.querySelector('#bw-size-unit');
+  const timeValEl = container.querySelector('#bw-time-val');
+  const timeUnitEl = container.querySelector('#bw-time-unit');
+  const timeHumanEl = container.querySelector('#bw-time-human');
+
+  function updateHumanTime() {
+    if (!isBandwidth) return;
+    const t = Number(timeValEl.value);
+    if (!Number.isFinite(t) || t < 0) {
+      timeHumanEl.textContent = '—';
+      return;
+    }
+    const sec = U.convertLinear('time-units', t, timeUnitEl.value, 's');
+    timeHumanEl.textContent = U.formatDurationHuman(sec);
+  }
+
   function renderAll(val, unitId) {
     const rows = set.units.map((u) => {
       const converted = U.convertLinear(setKey, val, unitId, u.id);
@@ -61,18 +127,43 @@ function mountLinearUnitView(container, setKey) {
       const wl = hz > 0 ? 299792458 / hz : Infinity;
       rows.push(kvRow('EM Wavelength in Vacuum (m)', Number.isFinite(wl) ? `${U.formatNumber(wl)} m` : '—', U.formatNumber(wl)));
     }
-    if (setKey === 'bandwidth') {
-      const bps = U.convertLinear('bandwidth', val, unitId, 'bps');
-      const sec1GB = bps > 0 ? (8e9) / bps : Infinity;
-      rows.push(kvRow('Time to transfer 1 GB (SI)', Number.isFinite(sec1GB) ? `${U.formatNumber(sec1GB)} s` : '—', U.formatNumber(sec1GB)));
+    if (isBandwidth) {
+      const sVal = Number(sizeValEl.value);
+      const sec = U.calculateTransferTime(sVal, sizeUnitEl.value, val, unitId, 's');
+      const sizeLabel = `${U.formatNumber(sVal)} ${sizeUnitEl.value.toUpperCase()}`;
+      rows.push(kvRow(`Time to transfer ${sizeLabel}`, U.formatDurationHuman(sec), U.formatNumber(sec)));
     }
     rowsEl.innerHTML = rows.join('');
+  }
+
+  function syncTransferTimeFromBw(bwVal, bwUnitId) {
+    if (!isBandwidth) return;
+    const sVal = Number(sizeValEl.value);
+    const t = U.calculateTransferTime(sVal, sizeUnitEl.value, bwVal, bwUnitId, timeUnitEl.value);
+    if (Number.isFinite(t)) {
+      timeValEl.value = U.formatNumber(t);
+    }
+    updateHumanTime();
+  }
+
+  function syncBwFromSizeAndTime() {
+    if (!isBandwidth) return;
+    const sVal = Number(sizeValEl.value);
+    const tVal = Number(timeValEl.value);
+    updateHumanTime();
+    if (!Number.isFinite(sVal) || !Number.isFinite(tVal) || tVal <= 0 || sVal < 0) return;
+    const bw = U.calculateBandwidthFromTransfer(sVal, sizeUnitEl.value, tVal, timeUnitEl.value, fromUnit.value);
+    if (!Number.isFinite(bw)) return;
+    fromVal.value = U.formatNumber(bw);
+    toVal.value = U.formatNumber(U.convertLinear(setKey, bw, fromUnit.value, toUnit.value));
+    renderAll(bw, fromUnit.value);
   }
 
   function syncForward() {
     const v = Number(fromVal.value);
     if (!Number.isFinite(v)) return;
     toVal.value = U.formatNumber(U.convertLinear(setKey, v, fromUnit.value, toUnit.value));
+    syncTransferTimeFromBw(v, fromUnit.value);
     renderAll(v, fromUnit.value);
   }
 
@@ -80,6 +171,7 @@ function mountLinearUnitView(container, setKey) {
     const v = Number(toVal.value);
     if (!Number.isFinite(v)) return;
     fromVal.value = U.formatNumber(U.convertLinear(setKey, v, toUnit.value, fromUnit.value));
+    syncTransferTimeFromBw(v, toUnit.value);
     renderAll(v, toUnit.value);
   }
 
@@ -93,6 +185,22 @@ function mountLinearUnitView(container, setKey) {
     toUnit.value = tmp;
     syncForward();
   });
+
+  if (isBandwidth) {
+    sizeValEl.addEventListener('input', syncBwFromSizeAndTime);
+    sizeUnitEl.addEventListener('change', syncBwFromSizeAndTime);
+    timeValEl.addEventListener('input', syncBwFromSizeAndTime);
+    timeUnitEl.addEventListener('change', syncBwFromSizeAndTime);
+    container.querySelectorAll('[data-bw-size]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sizeValEl.value = btn.dataset.bwSize;
+        sizeUnitEl.value = btn.dataset.bwSunit;
+        timeValEl.value = btn.dataset.bwTime;
+        timeUnitEl.value = btn.dataset.bwTunit;
+        syncBwFromSizeAndTime();
+      });
+    });
+  }
 
   syncForward();
 }
