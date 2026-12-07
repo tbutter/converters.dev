@@ -16,7 +16,6 @@ function mountLinearUnitView(container, setKey) {
         <h2>${esc(set.title)}</h2>
         <p>${esc(set.description)}</p>
       </div>
-      <span class="badge badge-live">100% Browser</span>
     </div>
 
     <div class="form-grid">
@@ -105,7 +104,6 @@ function mountCustomEditableGrid(container, { title, description, fields, initia
         <h2>${esc(title)}</h2>
         <p>${esc(description)}</p>
       </div>
-      <span class="badge badge-live">100% Browser</span>
     </div>
     <div class="kv-list" id="ug-list">
       ${fields
@@ -238,7 +236,6 @@ const CUSTOM_VIEWS = {
           <h2>Electrical Units &amp; Ohm’s Law</h2>
           <p>Scale electrical SI prefixes (m/µ/n/p ↔ k/M/G) and compute Voltage, Current, Resistance, and Power.</p>
         </div>
-        <span class="badge badge-live">100% Browser</span>
       </div>
 
       <h3 class="section-label">Ohm’s Law Calculator (Enter Voltage &amp; Resistance or Current)</h3>
@@ -335,7 +332,6 @@ const CUSTOM_VIEWS = {
           <h2>Typography &amp; CSS Units</h2>
           <p>Convert px, rem, em, pt, pc, in, cm, mm, vw, and vh using your exact root font size and viewport dimensions.</p>
         </div>
-        <span class="badge badge-live">100% Browser</span>
       </div>
       <div class="form-grid-4">
         <div class="field"><label class="field-label" for="css-val">Value</label><input id="css-val" class="input mono" type="number" step="any" value="24" /></div>

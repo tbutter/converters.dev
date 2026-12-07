@@ -195,7 +195,6 @@ const VIEWS = {
           <h2>Text ↔ Unicode Code Points &amp; UTF Bytes</h2>
           <p>Inspect code points, JavaScript/CSS escapes, and UTF-8 / UTF-16 / UTF-32 byte encodings, or decode code points back to text.</p>
         </div>
-        <span class="badge badge-live">100% Browser</span>
       </div>
       <div class="form-grid">
         <div class="field">

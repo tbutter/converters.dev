@@ -48,7 +48,6 @@ export function mountSplitConverter(container, config) {
         <h2>${esc(title)}</h2>
         <p>${esc(description)}</p>
       </div>
-      <span class="badge badge-live">100% Browser</span>
     </div>
 
     ${optionsHtml ? `<div class="toolbar" id="sc-options">${optionsHtml}</div>` : ''}

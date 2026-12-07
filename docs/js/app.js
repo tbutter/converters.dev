@@ -342,7 +342,6 @@ function renderCategoryChooser() {
         data-cat="${esc(cat.id)}"
         aria-pressed="${active ? 'true' : 'false'}"
       >
-        ${liveCount > 0 ? '<span class="cat-chip-dot" title="Interactive tools ready"></span>' : ''}
         <span>${esc(cat.shortName)}</span>
         <span class="cat-chip-count">${cat.converters.length}</span>
       </button>
@@ -412,7 +411,6 @@ function renderWorkspace() {
           <h1>${esc(cat.name)}</h1>
           <p>${esc(cat.description)}</p>
         </div>
-        <span class="badge badge-live">${liveCount} Interactive Tools Ready</span>
       </div>
 
       <div class="workspace-grid">

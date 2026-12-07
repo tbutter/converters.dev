@@ -31,7 +31,6 @@ function mountUniversalColorSpace(container, { title, description, focusSpace })
         <h2>${esc(title)}</h2>
         <p>${esc(description)}</p>
       </div>
-      <span class="badge badge-live">100% Browser</span>
     </div>
 
     <div class="swatch-hero">

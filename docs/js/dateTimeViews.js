@@ -50,7 +50,6 @@ function renderUnixTimestamp(container) {
         <h2>Unix Timestamp ↔ Date</h2>
         <p>Auto-detects seconds, milliseconds, microseconds, and nanoseconds. Edit either side to convert immediately.</p>
       </div>
-      <span class="badge badge-live">100% Browser</span>
     </div>
 
     <div class="ticker-strip">

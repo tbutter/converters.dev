@@ -423,17 +423,6 @@ a:hover {
   opacity: 0.78;
 }
 
-.cat-chip-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ok);
-}
-
-.cat-chip.is-active .cat-chip-dot {
-  background: var(--accent-ink);
-}
-
 /* ==========================================================================
    Main Workspace
    ========================================================================== */
