@@ -606,6 +606,119 @@ export function decodeQuotedPrintable(str) {
    11. STRING ESCAPER / UNESCAPER
    ========================================================================== */
 
+function escapeGoString(str) {
+  let out = '"';
+  for (const ch of String(str)) {
+    const cp = ch.codePointAt(0);
+    if (ch === '\\') out += '\\\\';
+    else if (ch === '"') out += '\\"';
+    else if (cp === 0x07) out += '\\a';
+    else if (cp === 0x08) out += '\\b';
+    else if (cp === 0x0c) out += '\\f';
+    else if (cp === 0x0a) out += '\\n';
+    else if (cp === 0x0d) out += '\\r';
+    else if (cp === 0x09) out += '\\t';
+    else if (cp === 0x0b) out += '\\v';
+    else if (cp < 0x20 || cp === 0x7f) out += `\\x${cp.toString(16).padStart(2, '0')}`;
+    else out += ch;
+  }
+  return out + '"';
+}
+
+function unescapeGoString(raw) {
+  const s = String(raw);
+  if (s.length >= 2 && s.startsWith('`') && s.endsWith('`')) {
+    return s.slice(1, -1).replace(/\r/g, '');
+  }
+  const inner = s.length >= 2 && s.startsWith('"') && s.endsWith('"') ? s.slice(1, -1) : s;
+  let out = '';
+  for (let i = 0; i < inner.length; i++) {
+    if (inner[i] !== '\\' || i + 1 >= inner.length) {
+      out += inner[i];
+      continue;
+    }
+    const nxt = inner[++i];
+    if (nxt === 'a') out += '\x07';
+    else if (nxt === 'b') out += '\b';
+    else if (nxt === 'f') out += '\f';
+    else if (nxt === 'n') out += '\n';
+    else if (nxt === 'r') out += '\r';
+    else if (nxt === 't') out += '\t';
+    else if (nxt === 'v') out += '\v';
+    else if (nxt === '\\' || nxt === '"' || nxt === "'") out += nxt;
+    else if (nxt === 'x' && /^[0-9a-fA-F]{2}/.test(inner.slice(i + 1, i + 3))) {
+      out += String.fromCharCode(parseInt(inner.slice(i + 1, i + 3), 16));
+      i += 2;
+    } else if (nxt === 'u' && /^[0-9a-fA-F]{4}/.test(inner.slice(i + 1, i + 5))) {
+      out += String.fromCodePoint(parseInt(inner.slice(i + 1, i + 5), 16));
+      i += 4;
+    } else if (nxt === 'U' && /^[0-9a-fA-F]{8}/.test(inner.slice(i + 1, i + 9))) {
+      out += String.fromCodePoint(parseInt(inner.slice(i + 1, i + 9), 16));
+      i += 8;
+    } else if (/^[0-7]{3}/.test(inner.slice(i, i + 3))) {
+      out += String.fromCharCode(parseInt(inner.slice(i, i + 3), 8));
+      i += 2;
+    } else {
+      throw new Error(`Invalid Go escape sequence "\\${nxt}".`);
+    }
+  }
+  return out;
+}
+
+function escapeJavaString(str) {
+  let out = '"';
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    const code = str.charCodeAt(i);
+    if (ch === '\\') out += '\\\\';
+    else if (ch === '"') out += '\\"';
+    else if (code === 0x08) out += '\\b';
+    else if (code === 0x0c) out += '\\f';
+    else if (code === 0x0a) out += '\\n';
+    else if (code === 0x0d) out += '\\r';
+    else if (code === 0x09) out += '\\t';
+    else if (code < 0x20 || code === 0x7f) out += `\\u${code.toString(16).padStart(4, '0')}`;
+    else out += ch;
+  }
+  return out + '"';
+}
+
+function unescapeJavaString(raw) {
+  let inner = String(raw);
+  if (inner.length >= 6 && inner.startsWith('"""') && inner.endsWith('"""')) {
+    inner = inner.slice(3, -3).replace(/^\r?\n/, '');
+  } else if (inner.length >= 2 && inner.startsWith('"') && inner.endsWith('"')) {
+    inner = inner.slice(1, -1);
+  }
+  // Java \uXXXX Unicode escapes (multiple 'u' allowed per JLS §3.3)
+  inner = inner.replace(/\\u+([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  let out = '';
+  for (let i = 0; i < inner.length; i++) {
+    if (inner[i] !== '\\' || i + 1 >= inner.length) {
+      out += inner[i];
+      continue;
+    }
+    const nxt = inner[++i];
+    if (nxt === 'b') out += '\b';
+    else if (nxt === 't') out += '\t';
+    else if (nxt === 'n') out += '\n';
+    else if (nxt === 'f') out += '\f';
+    else if (nxt === 'r') out += '\r';
+    else if (nxt === 's') out += ' ';
+    else if (nxt === '\\' || nxt === '"' || nxt === "'") out += nxt;
+    else if (nxt === '\n') { /* Java text-block line continuation */ }
+    else if (nxt === '\r' && inner[i + 1] === '\n') { i++; }
+    else if (/[0-7]/.test(nxt)) {
+      const octMatch = inner.slice(i).match(/^(?:[0-3][0-7]{1,2}|[0-7]{1,2})/);
+      out += String.fromCharCode(parseInt(octMatch[0], 8));
+      i += octMatch[0].length - 1;
+    } else {
+      throw new Error(`Invalid Java escape sequence "\\${nxt}".`);
+    }
+  }
+  return out;
+}
+
 export function escapeString(str, lang = 'json') {
   switch (lang) {
     case 'json':
@@ -618,6 +731,10 @@ export function escapeString(str, lang = 'json') {
         .replace(/\n/g, '\\n')
         .replace(/\r/g, '\\r')
         .replace(/\t/g, '\\t');
+    case 'go':
+      return escapeGoString(str);
+    case 'java':
+      return escapeJavaString(str);
     case 'python':
       return str
         .replace(/\\/g, '\\\\')
@@ -644,6 +761,10 @@ export function unescapeString(str, lang = 'json') {
       const cleaned = str.replace(/\\'/g, "'");
       return JSON.parse(`"${cleaned.replace(/(?<!\\)"/g, '\\"')}"`);
     }
+    case 'go':
+      return unescapeGoString(str);
+    case 'java':
+      return unescapeJavaString(str);
     case 'sql':
       return str.replace(/^'|'$/g, '').replace(/''/g, "'");
     case 'shell':

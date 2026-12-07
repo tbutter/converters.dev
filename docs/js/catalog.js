@@ -109,7 +109,7 @@ export const CATEGORIES = [
       { id: 'text-radix', name: 'Text ↔ ASCII / Binary / Octal / Decimal / Hex', short: 'Inspect and convert character byte values in any base', keywords: ['ascii', 'hex', 'binary'], implemented: true },
       { id: 'punycode', name: 'Text ↔ Punycode (IDNA)', short: 'Internationalized domain names ↔ xn-- ASCII labels', keywords: ['idn', 'domain', 'xn--'], implemented: true },
       { id: 'quoted-printable', name: 'Text ↔ Quoted-Printable & MIME Headers', short: 'RFC 2045 email body and RFC 2047 header encoding', keywords: ['email', 'mime', 'qp'], implemented: true },
-      { id: 'string-escape', name: 'String Escaper / Unescaper', short: 'JSON, JavaScript, Python, SQL, Shell, and XML string literals', keywords: ['escape', 'unescape', 'literal'], implemented: true },
+      { id: 'string-escape', name: 'String Escaper / Unescaper', short: 'JSON, JavaScript, Go, Java, Python, SQL, Shell, and XML string literals', keywords: ['escape', 'unescape', 'literal', 'go', 'golang', 'java'], implemented: true },
       { id: 'morse', name: 'Text ↔ Morse Code (with Web Audio)', short: 'International Morse code with optional oscillator playback', keywords: ['morse', 'sos', 'dots'], implemented: true },
       { id: 'nato-phonetic', name: 'Text ↔ NATO Phonetic Alphabet', short: 'Spell strings using Alpha, Bravo, Charlie…', keywords: ['phonetic', 'icao', 'spelling'], implemented: true },
       { id: 'braille', name: 'Text ↔ Unicode Braille Patterns', short: 'Grade 1 ASCII-to-Unicode Braille pattern mapping', keywords: ['braille', 'unicode'], implemented: true },

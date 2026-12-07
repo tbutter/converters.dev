@@ -321,14 +321,16 @@ const VIEWS = {
   'string-escape'(container) {
     return mountSplitConverter(container, {
       title: 'String Escaper / Unescaper',
-      description: 'Escape and unescape string literals for JSON, JavaScript, Python, SQL, POSIX Shell, and XML.',
+      description: 'Escape and unescape string literals for JSON, JavaScript, Go, Java, Python, SQL, POSIX Shell, and XML.',
       leftLabel: 'Raw Text',
       rightLabel: 'Escaped Literal',
       initialLeft: `Line 1: "Hello"\nLine 2: It's 100% browser-native\t✓`,
       optionsHtml: `
-        <select id="esc-lang" class="select" style="width:190px;height:32px;font-size:0.82rem">
+        <select id="esc-lang" class="select" style="width:200px;height:32px;font-size:0.82rem">
           <option value="json" selected>JSON String</option>
           <option value="js">JavaScript Literal</option>
+          <option value="go">Go String ("...")</option>
+          <option value="java">Java String ("...")</option>
           <option value="python">Python String</option>
           <option value="sql">SQL Single-Quoted</option>
           <option value="shell">POSIX Shell Quoted</option>
