@@ -3,10 +3,29 @@
  */
 
 import * as K from './cryptoTokensEngine.js';
-import { esc, kvRow } from './uiHelpers.js';
+import { decodeX509Certificates } from './x509Engine.js';
+import { emitCopy, esc, kvRow } from './uiHelpers.js';
 
 const SAMPLE_ED25519 =
   'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl demo@converters.dev';
+
+const SAMPLE_X509_CERT = `-----BEGIN CERTIFICATE-----
+MIICujCCAmCgAwIBAgIUXnw/tW8n7GMmlKUMCdgIKTH8Vg4wCgYIKoZIzj0EAwIw
+dzELMAkGA1UEBhMCREUxDzANBgNVBAgMBkJlcmxpbjEPMA0GA1UEBwwGQmVybGlu
+MRcwFQYDVQQKDA5jb252ZXJ0ZXJzLmRldjEUMBIGA1UECwwLRW5naW5lZXJpbmcx
+FzAVBgNVBAMMDmNvbnZlcnRlcnMuZGV2MB4XDTI2MTIwNzE0MTA0OVoXDTI3MTIw
+NzE0MTA0OVowdzELMAkGA1UEBhMCREUxDzANBgNVBAgMBkJlcmxpbjEPMA0GA1UE
+BwwGQmVybGluMRcwFQYDVQQKDA5jb252ZXJ0ZXJzLmRldjEUMBIGA1UECwwLRW5n
+aW5lZXJpbmcxFzAVBgNVBAMMDmNvbnZlcnRlcnMuZGV2MFkwEwYHKoZIzj0CAQYI
+KoZIzj0DAQcDQgAEK2P3hY3KyDF9OstQxHDrlORjKSpB9C6oDxfrhmvAkZK96XBu
+tiizqb70bGxsFRMtnKrgp8sXYHbi9CGsm3hEfaOByTCBxjAdBgNVHQ4EFgQU44dP
+CDq6ILcls0XdedC0ZzYmpUMwHwYDVR0jBBgwFoAU44dPCDq6ILcls0XdedC0ZzYm
+pUMwRwYDVR0RBEAwPoIOY29udmVydGVycy5kZXaCECouY29udmVydGVycy5kZXaH
+BH8AAAGBFGFkbWluQGNvbnZlcnRlcnMuZGV2MA4GA1UdDwEB/wQEAwIFoDAdBgNV
+HSUEFjAUBggrBgEFBQcDAQYIKwYBBQUHAwIwDAYDVR0TAQH/BAIwADAKBggqhkjO
+PQQDAgNIADBFAiEA7I0UbXqTgW1Yqf5z2lSMw5TkWDoI3oGBSatJHNZFvqcCIH6/
+6/UvnvqDecOVa+sLHaC1yBQVXOTxn6cprmZ4cOJp
+-----END CERTIFICATE-----`;
 
 const SAMPLE_PEM = `-----BEGIN PUBLIC KEY-----
 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEV3jW4m3n7v4l8xL6yZ9x9p2Q7W9w
@@ -326,6 +345,158 @@ const VIEWS = {
       } catch (e) { errEl.textContent = e.message; errEl.hidden = false; rowsEl.innerHTML = ''; asnEl.textContent = ''; }
     }
     inp.addEventListener('input', update);
+    update();
+  },
+
+  'x509-decoder'(container) {
+    container.innerHTML = `
+      <div class="stage-header">
+        <div>
+          <h2>X.509 PEM Certificate Decoder</h2>
+          <p>Paste a single PEM certificate, a full certificate chain, or DER hex to decode Subject, Issuer, SANs, validity, public key, SPKI pin, fingerprints, and X.509 v3 extensions locally.</p>
+        </div>
+        <button type="button" class="btn btn-sm" id="x509-copy-json">Copy JSON</button>
+      </div>
+      <div class="field">
+        <label class="field-label" for="x509-in">
+          PEM Certificate / Fullchain / DER Hex
+          <button type="button" class="copy-btn" id="x509-clear">Clear</button>
+        </label>
+        <textarea id="x509-in" class="textarea mono" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----">${esc(SAMPLE_X509_CERT)}</textarea>
+      </div>
+      <div id="x509-err" class="error-banner" hidden></div>
+      <div id="x509-out" class="section-gap"></div>
+    `;
+
+    const inp = container.querySelector('#x509-in');
+    const errEl = container.querySelector('#x509-err');
+    const outEl = container.querySelector('#x509-out');
+    let lastCerts = [];
+
+    function renderCertCard(c, total) {
+      const statusCls = c.validity.status === 'Valid' ? 'badge-live' : 'badge-warn';
+      const statusDetail =
+        c.validity.status === 'Valid'
+          ? `Valid · ${c.validity.daysRemaining}d left`
+          : c.validity.status === 'Expired'
+            ? `Expired ${Math.abs(c.validity.daysRemaining)}d ago`
+            : 'Not Yet Valid';
+
+      const badges = [
+        `<span class="badge ${statusCls}">${esc(statusDetail)}</span>`,
+        `<span class="badge badge-queued">${esc(c.version)}</span>`,
+        c.isCa ? '<span class="badge badge-accent">CA Certificate</span>' : '<span class="badge badge-queued">End-Entity (Leaf)</span>',
+        c.isSelfSigned ? '<span class="badge badge-warn">Self-Signed</span>' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      const heading =
+        total > 1
+          ? `Certificate #${c.index} of ${total}${c.subject.cn ? ` — ${c.subject.cn}` : ''}`
+          : c.subject.cn || 'Decoded Certificate';
+
+      const sanHtml = c.sans.length
+        ? `<div class="section-gap">
+             <h3 class="section-label">Subject Alternative Names (${c.sans.length})</h3>
+             <div class="kv-list">
+               ${c.sans.map((s) => kvRow(s.type, s.value)).join('')}
+             </div>
+           </div>`
+        : '';
+
+      const subjectRows = c.subject.attributes.length
+        ? c.subject.attributes.map((a) => kvRow(`Subject ${a.label}`, a.value)).join('')
+        : kvRow('Subject', '(empty)');
+
+      const issuerRows = c.issuer.attributes.length
+        ? c.issuer.attributes.map((a) => kvRow(`Issuer ${a.label}`, a.value)).join('')
+        : kvRow('Issuer', '(empty)');
+
+      const extHtml = c.extensions.length
+        ? `<div class="section-gap">
+             <h3 class="section-label">X.509 v3 Extensions (${c.extensions.length})</h3>
+             <div class="kv-list">
+               ${c.extensions
+                 .map((ex) => {
+                   const lbl = `${ex.name}${ex.critical ? ' [critical]' : ''}`;
+                   return kvRow(lbl, ex.summary);
+                 })
+                 .join('')}
+             </div>
+           </div>`
+        : '';
+
+      return `
+        <div style="margin-bottom:28px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            <h3 style="margin:0;font-size:1.05rem">${esc(heading)}</h3>
+            <div class="toolbar-group">${badges}</div>
+          </div>
+
+          <div class="kv-list">
+            ${kvRow('Subject (Full DN)', c.subject.formatted || '(empty)')}
+            ${kvRow('Issuer (Full DN)', c.issuer.formatted || '(empty)')}
+            ${kvRow('Valid From (Not Before)', c.validity.notBeforeIso)}
+            ${kvRow('Valid Until (Not After)', `${c.validity.notAfterIso} (${c.validity.totalDays} days total)`, c.validity.notAfterIso)}
+            ${kvRow('Public Key', c.publicKey.details)}
+            ${kvRow('SPKI SHA-256 Pin', c.publicKey.spkiPinSha256)}
+            ${kvRow('Signature Algorithm', c.signatureAlgorithm)}
+            ${kvRow('Serial Number (Hex)', c.serialHex)}
+            ${kvRow('Serial Number (Dec)', c.serialDec)}
+            ${kvRow('SHA-256 Fingerprint', c.fingerprints.sha256)}
+            ${kvRow('SHA-1 Fingerprint', c.fingerprints.sha1)}
+            ${kvRow('MD5 Fingerprint', c.fingerprints.md5)}
+            ${kvRow('DER Size', `${c.derByteLength} bytes`, String(c.derByteLength))}
+          </div>
+
+          ${sanHtml}
+
+          <div class="section-gap form-grid">
+            <div>
+              <h3 class="section-label">Subject Attributes</h3>
+              <div class="kv-list">${subjectRows}</div>
+            </div>
+            <div>
+              <h3 class="section-label">Issuer Attributes</h3>
+              <div class="kv-list">${issuerRows}</div>
+            </div>
+          </div>
+
+          ${extHtml}
+        </div>
+      `;
+    }
+
+    async function update() {
+      if (!inp.value.trim()) {
+        errEl.hidden = true;
+        outEl.innerHTML = '';
+        lastCerts = [];
+        return;
+      }
+      try {
+        const certs = await decodeX509Certificates(inp.value);
+        lastCerts = certs;
+        errEl.hidden = true;
+        outEl.innerHTML = certs.map((c) => renderCertCard(c, certs.length)).join('');
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.hidden = false;
+        outEl.innerHTML = '';
+        lastCerts = [];
+      }
+    }
+
+    inp.addEventListener('input', update);
+    container.querySelector('#x509-clear').addEventListener('click', () => {
+      inp.value = '';
+      update();
+      inp.focus();
+    });
+    container.querySelector('#x509-copy-json').addEventListener('click', () => {
+      emitCopy(container, JSON.stringify(lastCerts.length === 1 ? lastCerts[0] : lastCerts, null, 2));
+    });
     update();
   },
 
