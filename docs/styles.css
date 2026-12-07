@@ -1142,6 +1142,23 @@ a:hover {
   flex-wrap: wrap;
 }
 
+.footer-github {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.footer-github:hover {
+  color: var(--ink-primary);
+  background: var(--bg-subtle);
+  text-decoration: none;
+}
+
 /* Toast Notification */
 .toast {
   position: fixed;
