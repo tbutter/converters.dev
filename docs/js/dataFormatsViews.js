@@ -358,6 +358,56 @@ const VIEWS = {
       backward: (val) => (val.trim() ? D.toYaml(D.parseToml(val)) : ''),
     });
   },
+
+  'json-prototext'(container) {
+    return mountSplitConverter(container, {
+      title: 'JSON ↔ Prototext (Textproto)',
+      description: 'Convert between JSON and Protocol Buffers Text Format (textproto), supporting nested messages, repeated fields, comments, and snake_case/camelCase keys.',
+      leftLabel: 'JSON',
+      rightLabel: 'Prototext (.textproto)',
+      initialLeft: JSON.stringify(
+        {
+          serviceName: 'converters.dev',
+          version: 2,
+          clientOnly: true,
+          status: 'ACTIVE',
+          limits: { maxBytes: 1048576, timeoutMs: 5000 },
+          tags: ['protobuf', 'textproto', 'browser'],
+          endpoints: [
+            { path: '/convert', method: 'POST' },
+            { path: '/health', method: 'GET' },
+          ],
+        },
+        null,
+        2
+      ),
+      optionsHtml: `
+        <div class="toolbar-group">
+          <label class="check-label"><input type="checkbox" id="pt-snake" checked /> snake_case ↔ camelCase keys</label>
+          <label class="check-label"><input type="checkbox" id="pt-compact" /> Compact scalar lists ([a, b])</label>
+          <label class="check-label"><input type="checkbox" id="pt-enum" checked /> ALL_CAPS strings as Enum</label>
+        </div>
+      `,
+      forward(val, { container }) {
+        if (!val.trim()) return '';
+        return D.jsonToPrototext(JSON.parse(val), {
+          snakeCase: container.querySelector('#pt-snake').checked,
+          compactLists: container.querySelector('#pt-compact').checked,
+          enumsUnquoted: container.querySelector('#pt-enum').checked,
+        });
+      },
+      backward(val, { container }) {
+        if (!val.trim()) return '';
+        return JSON.stringify(
+          D.prototextToJson(val, {
+            camelCase: container.querySelector('#pt-snake').checked,
+          }),
+          null,
+          2
+        );
+      },
+    });
+  },
 };
 
 export function renderDataFormatsConverter(converterId, container) {

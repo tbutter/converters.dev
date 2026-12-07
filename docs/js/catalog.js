@@ -126,6 +126,7 @@ export const CATEGORIES = [
       { id: 'json-yaml', name: 'JSON ↔ YAML', short: 'Lossless formatting and conversion between JSON and YAML', keywords: ['json', 'yaml', 'yml'], implemented: true },
       { id: 'json-toml', name: 'JSON ↔ TOML', short: 'Config file conversion between JSON and TOML', keywords: ['toml', 'cargo', 'pyproject'], implemented: true },
       { id: 'json-xml', name: 'JSON ↔ XML', short: 'Configurable attribute/text mapping between JSON and XML', keywords: ['xml', 'soap', 'svg'], implemented: true },
+      { id: 'json-prototext', name: 'JSON ↔ Prototext (Textproto)', short: 'Protocol Buffers Text Format (.textproto) with nested messages and repeated fields', keywords: ['prototext', 'textproto', 'protobuf', 'proto', 'pbtxt'], implemented: true },
       { id: 'json-csv', name: 'JSON ↔ CSV / TSV', short: 'Flatten/unflatten nested objects to delimited tables', keywords: ['csv', 'tsv', 'spreadsheet'], implemented: true },
       { id: 'json-ndjson', name: 'JSON Array ↔ NDJSON (JSON Lines)', short: 'Stream-friendly newline-delimited JSON', keywords: ['jsonl', 'ndjson', 'logs'], implemented: true },
       { id: 'json-json5', name: 'JSON5 / JSONC → Strict JSON', short: 'Strip comments, trailing commas, and unquoted keys', keywords: ['json5', 'jsonc', 'tsconfig'], implemented: true },

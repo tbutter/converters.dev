@@ -1003,3 +1003,235 @@ export function encodeBinaryWire(bytes, encoding = 'hex') {
 export function decodeBinaryWire(str, encoding = 'hex') {
   return encoding === 'base64' ? decodeBase64(str) : hexToBytes(str);
 }
+
+/* ==========================================================================
+   JSON ↔ PROTOTEXT (PROTOCOL BUFFERS TEXT FORMAT / TEXTPROTO)
+   ========================================================================== */
+
+function camelToSnakeKey(key) {
+  return String(key).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+}
+
+function snakeToCamelKey(key) {
+  return String(key).replace(/_([a-z0-9])/g, (_, ch) => ch.toUpperCase());
+}
+
+function formatPrototextScalar(val, { enumsUnquoted = false } = {}) {
+  if (typeof val === 'boolean') return val ? 'true' : 'false';
+  if (typeof val === 'number') return Number.isFinite(val) ? String(val) : '0';
+  const s = String(val);
+  if (enumsUnquoted && /^[A-Z][A-Z0-9_]*$/.test(s)) return s;
+  return JSON.stringify(s);
+}
+
+export function jsonToPrototext(
+  value,
+  { snakeCase = false, compactLists = false, enumsUnquoted = false, omitNull = true } = {}
+) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Top-level Prototext message must be a JSON object.');
+  }
+
+  function formatKey(rawKey) {
+    const k = snakeCase ? camelToSnakeKey(rawKey) : rawKey;
+    return /^(\[[^\]]+\]|[A-Za-z_][\w]*|\d+)$/.test(k) ? k : `[${k}]`;
+  }
+
+  function renderObject(obj, indent) {
+    const pad = '  '.repeat(indent);
+    const lines = [];
+
+    for (const [rawKey, v] of Object.entries(obj)) {
+      if (v === undefined || (v === null && omitNull)) continue;
+      const key = formatKey(rawKey);
+
+      if (v === null) {
+        lines.push(`${pad}# ${key}: null`);
+      } else if (Array.isArray(v)) {
+        if (v.length === 0) continue;
+        const allScalars = v.every((x) => x === null || typeof x !== 'object');
+        if (compactLists && allScalars) {
+          const items = v.filter((x) => x !== null).map((x) => formatPrototextScalar(x, { enumsUnquoted }));
+          lines.push(`${pad}${key}: [${items.join(', ')}]`);
+        } else {
+          for (const item of v) {
+            if (item === null && omitNull) continue;
+            if (item !== null && typeof item === 'object' && !Array.isArray(item)) {
+              const inner = renderObject(item, indent + 1);
+              lines.push(inner ? `${pad}${key} {\n${inner}\n${pad}}` : `${pad}${key} {}`);
+            } else {
+              lines.push(`${pad}${key}: ${formatPrototextScalar(item, { enumsUnquoted })}`);
+            }
+          }
+        }
+      } else if (typeof v === 'object') {
+        const inner = renderObject(v, indent + 1);
+        lines.push(inner ? `${pad}${key} {\n${inner}\n${pad}}` : `${pad}${key} {}`);
+      } else {
+        lines.push(`${pad}${key}: ${formatPrototextScalar(v, { enumsUnquoted })}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  return renderObject(value, 0);
+}
+
+export function prototextToJson(text, { camelCase = false } = {}) {
+  const src = String(text);
+  const tokens = [];
+  let i = 0;
+
+  while (i < src.length) {
+    const ch = src[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    if (ch === '#') {
+      while (i < src.length && src[i] !== '\n') i++;
+      continue;
+    }
+    if ('{}:<>[],;'.includes(ch)) {
+      tokens.push({ type: 'punct', value: ch, pos: i });
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      let str = '';
+      i++;
+      while (i < src.length && src[i] !== quote) {
+        if (src[i] === '\\' && i + 1 < src.length) {
+          const nxt = src[++i];
+          if (nxt === 'n') str += '\n';
+          else if (nxt === 'r') str += '\r';
+          else if (nxt === 't') str += '\t';
+          else if (nxt === '\\' || nxt === '"' || nxt === "'") str += nxt;
+          else if (nxt === 'x' && /^[0-9a-fA-F]{2}/.test(src.slice(i + 1, i + 3))) {
+            str += String.fromCharCode(parseInt(src.slice(i + 1, i + 3), 16));
+            i += 2;
+          } else if (nxt === 'u' && /^[0-9a-fA-F]{4}/.test(src.slice(i + 1, i + 5))) {
+            str += String.fromCharCode(parseInt(src.slice(i + 1, i + 5), 16));
+            i += 4;
+          } else {
+            str += nxt;
+          }
+          i++;
+        } else {
+          str += src[i++];
+        }
+      }
+      if (src[i] !== quote) throw new Error('Unterminated string literal in Prototext.');
+      i++;
+      tokens.push({ type: 'string', value: str });
+      continue;
+    }
+    // Identifier, extension path, or number
+    let start = i;
+    while (i < src.length && !/[\s#{}<>\[\]:,;'"']/.test(src[i])) i++;
+    tokens.push({ type: 'atom', value: src.slice(start, i), pos: start });
+  }
+
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const next = () => tokens[pos++];
+
+  function parseFieldName() {
+    const t = peek();
+    if (!t) return null;
+    if (t.type === 'punct' && t.value === '[') {
+      next();
+      let ext = '';
+      while (peek() && !(peek().type === 'punct' && peek().value === ']')) {
+        ext += next().value;
+      }
+      if (!peek() || peek().value !== ']') throw new Error('Expected "]" to close extension field name.');
+      next();
+      return `[${ext}]`;
+    }
+    if (t.type === 'atom') {
+      next();
+      return camelCase ? snakeToCamelKey(t.value) : t.value;
+    }
+    throw new Error(`Unexpected token "${t.value}" while expecting a field name.`);
+  }
+
+  function parseScalar() {
+    const t = peek();
+    if (!t) throw new Error('Unexpected end of Prototext while expecting a value.');
+    if (t.type === 'string') {
+      let s = next().value;
+      // Adjacent string literals concatenate in Prototext
+      while (peek() && peek().type === 'string') s += next().value;
+      return s;
+    }
+    if (t.type === 'atom') {
+      const raw = next().value;
+      if (raw === 'true') return true;
+      if (raw === 'false') return false;
+      if (raw === 'null') return null;
+      if (/^-?0x[0-9a-fA-F]+$/i.test(raw)) return parseInt(raw, 16);
+      if (/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?[fF]?$/.test(raw)) {
+        return Number(raw.replace(/[fF]$/, ''));
+      }
+      return raw; // Enum identifier
+    }
+    throw new Error(`Unexpected token "${t.value}" in value.`);
+  }
+
+  function parseValue() {
+    const t = peek();
+    if (!t) throw new Error('Unexpected end of Prototext.');
+    if (t.type === 'punct' && (t.value === '{' || t.value === '<')) {
+      const closeChar = t.value === '{' ? '}' : '>';
+      next();
+      const obj = parseMessage(closeChar);
+      if (!peek() || peek().value !== closeChar) throw new Error(`Expected "${closeChar}" to close message.`);
+      next();
+      return obj;
+    }
+    if (t.type === 'punct' && t.value === '[') {
+      next();
+      const arr = [];
+      while (peek() && !(peek().type === 'punct' && peek().value === ']')) {
+        arr.push(parseValue());
+        if (peek() && peek().type === 'punct' && peek().value === ',') next();
+      }
+      if (!peek() || peek().value !== ']') throw new Error('Expected "]" to close list.');
+      next();
+      return arr;
+    }
+    return parseScalar();
+  }
+
+  function parseMessage(stopChar = null) {
+    const obj = {};
+    while (peek()) {
+      if (stopChar && peek().type === 'punct' && peek().value === stopChar) break;
+      if (peek().type === 'punct' && (peek().value === ',' || peek().value === ';')) { next(); continue; }
+      const key = parseFieldName();
+      if (!key) break;
+      let val;
+      if (peek() && peek().type === 'punct' && peek().value === ':') {
+        next();
+        val = parseValue();
+      } else if (peek() && peek().type === 'punct' && (peek().value === '{' || peek().value === '<')) {
+        val = parseValue();
+      } else {
+        throw new Error(`Expected ":" or "{" after field "${key}".`);
+      }
+
+      if (key in obj) {
+        if (!Array.isArray(obj[key])) obj[key] = [obj[key]];
+        if (Array.isArray(val)) obj[key].push(...val);
+        else obj[key].push(val);
+      } else {
+        obj[key] = val;
+      }
+
+      if (peek() && peek().type === 'punct' && (peek().value === ',' || peek().value === ';')) next();
+    }
+    return obj;
+  }
+
+  return parseMessage(null);
+}
+
