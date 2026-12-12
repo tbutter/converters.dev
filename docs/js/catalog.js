@@ -119,7 +119,7 @@ export const CATEGORIES = [
   {
     id: 'data-formats',
     name: 'Data Formats & Serialization',
-    shortName: 'Data Formats',
+    shortName: 'Data',
     priority: 3,
     description: 'Convert structured text formats instantly in memory without uploading payloads.',
     converters: [
@@ -195,7 +195,7 @@ export const CATEGORIES = [
   {
     id: 'numbers-math',
     name: 'Numbers, Math & Computing',
-    shortName: 'Numbers & Math',
+    shortName: 'Math',
     priority: 6,
     description: 'Arbitrary-precision radices, IEEE 754 bit inspection, signed representations, and geometry.',
     converters: [
@@ -216,7 +216,7 @@ export const CATEGORIES = [
   {
     id: 'networking',
     name: 'Networking, Identifiers & System',
-    shortName: 'Networking',
+    shortName: 'Network',
     priority: 7,
     description: 'IPv4/IPv6 subnetting, MAC addresses, Unix permissions, endianness, UUIDs, and structured contact/event text.',
     converters: [
@@ -237,7 +237,7 @@ export const CATEGORIES = [
   {
     id: 'text-strings',
     name: 'Text, Strings & Linguistics',
-    shortName: 'Text & Strings',
+    shortName: 'Text',
     priority: 8,
     description: 'Identifier casing, URL slugs, whitespace normalization, Unicode forms, and typography cleanup.',
     converters: [
@@ -256,7 +256,7 @@ export const CATEGORIES = [
   {
     id: 'developer-code',
     name: 'Developer & Code Utilities',
-    shortName: 'Dev & Code',
+    shortName: 'Dev',
     priority: 9,
     description: 'Frontend syntax transforms, container CLI ↔ YAML converters, and config translators.',
     converters: [
@@ -275,7 +275,7 @@ export const CATEGORIES = [
   {
     id: 'schemas-api',
     name: 'Database, Query & API Schemas',
-    shortName: 'Schemas & API',
+    shortName: 'Schemas',
     priority: 10,
     description: 'Infer typed models, validation schemas, DDL, and HTTP client snippets from JSON or cURL.',
     converters: [
@@ -295,7 +295,7 @@ export const CATEGORIES = [
   {
     id: 'crypto-tokens',
     name: 'Cryptography, Hashing & Tokens',
-    shortName: 'Crypto & Tokens',
+    shortName: 'Crypto',
     priority: 11,
     description: 'Web Crypto API powered hashing, HMAC, key format conversion, and JWT inspection — 100% local.',
     converters: [
@@ -329,7 +329,7 @@ export const CATEGORIES = [
   {
     id: 'geo',
     name: 'Geography & Navigation',
-    shortName: 'Geo & GIS',
+    shortName: 'Geo',
     priority: 13,
     description: 'Coordinate systems, spatial hashes, vector text formats, and ISO country/language standards.',
     converters: [

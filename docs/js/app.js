@@ -3,7 +3,7 @@
  * Handles category chooser, tool routing, global search, live UTC header, clipboard, and theme.
  */
 
-import { CATEGORIES, findCategory, findConverter, getCatalogStats } from './catalog.js';
+import { CATEGORIES, findCategory, findConverter } from './catalog.js';
 
 const CATEGORY_LOADERS = {
   'date-time': () => import('./dateTimeViews.js').then((m) => m.renderDateTimeConverter),
@@ -73,8 +73,10 @@ for (const cat of CATEGORIES) {
    DOM References
    ========================================================================== */
 
+const categoryScrollWrapEl = document.getElementById('category-scroll-wrap');
 const categoryChooserEl = document.getElementById('category-chooser');
-const catalogMetaEl = document.getElementById('catalog-meta');
+const catScrollLeftBtn = document.getElementById('cat-scroll-left');
+const catScrollRightBtn = document.getElementById('cat-scroll-right');
 const workspaceEl = document.getElementById('workspace');
 const shareLinkBtn = document.getElementById('share-link-btn');
 const liveUtcTextEl = document.getElementById('live-utc-text');
@@ -328,12 +330,26 @@ function bindStageUrlSync(stage, catId, selectedId, incomingParams) {
    Category Chooser & Workspace Rendering
    ========================================================================== */
 
-function renderCategoryChooser() {
-  const stats = getCatalogStats();
-  catalogMetaEl.textContent = `${stats.implemented} of ${stats.total} browser-native tools live across ${stats.categories} categories (zero file uploads)`;
+function updateCategoryScrollState() {
+  if (!categoryChooserEl || !categoryScrollWrapEl) return;
+  const maxScroll = categoryChooserEl.scrollWidth - categoryChooserEl.clientWidth;
+  const hasOverflow = maxScroll > 2;
+  const canLeft = hasOverflow && categoryChooserEl.scrollLeft > 2;
+  const canRight = hasOverflow && categoryChooserEl.scrollLeft < maxScroll - 2;
+
+  categoryScrollWrapEl.classList.toggle('can-scroll-left', canLeft);
+  categoryScrollWrapEl.classList.toggle('can-scroll-right', canRight);
+  if (catScrollLeftBtn) catScrollLeftBtn.hidden = !canLeft;
+  if (catScrollRightBtn) catScrollRightBtn.hidden = !canRight;
+}
+
+let categoryChooserInitialized = false;
+
+function initCategoryChooser() {
+  if (categoryChooserInitialized || !categoryChooserEl) return;
+  categoryChooserInitialized = true;
 
   categoryChooserEl.innerHTML = CATEGORIES.map((cat) => {
-    const liveCount = cat.converters.filter((c) => c.implemented).length;
     const active = cat.id === state.categoryId;
     return `
       <button
@@ -341,10 +357,8 @@ function renderCategoryChooser() {
         class="cat-chip ${active ? 'is-active' : ''}"
         data-cat="${esc(cat.id)}"
         aria-pressed="${active ? 'true' : 'false'}"
-      >
-        <span>${esc(cat.shortName)}</span>
-        <span class="cat-chip-count">${cat.converters.length}</span>
-      </button>
+        title="${esc(cat.name)} (${cat.converters.length} converters)"
+      >${esc(cat.shortName)}</button>
     `;
   }).join('');
 
@@ -356,6 +370,44 @@ function renderCategoryChooser() {
       navigate(cat.id, firstImpl ? firstImpl.id : null);
     });
   });
+
+  const scrollStep = () => Math.max(180, Math.round(categoryChooserEl.clientWidth * 0.65));
+  catScrollLeftBtn?.addEventListener('click', () => {
+    categoryChooserEl.scrollBy({ left: -scrollStep(), behavior: 'smooth' });
+  });
+  catScrollRightBtn?.addEventListener('click', () => {
+    categoryChooserEl.scrollBy({ left: scrollStep(), behavior: 'smooth' });
+  });
+
+  categoryChooserEl.addEventListener('scroll', updateCategoryScrollState, { passive: true });
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(updateCategoryScrollState);
+    ro.observe(categoryChooserEl);
+  }
+  window.addEventListener('resize', updateCategoryScrollState, { passive: true });
+  requestAnimationFrame(updateCategoryScrollState);
+}
+
+function renderCategoryChooser() {
+  const isFirstRender = !categoryChooserInitialized;
+  if (isFirstRender) initCategoryChooser();
+
+  let activeBtn = null;
+  categoryChooserEl.querySelectorAll('[data-cat]').forEach((btn) => {
+    const active = btn.dataset.cat === state.categoryId;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    if (active) activeBtn = btn;
+  });
+
+  if (activeBtn && categoryChooserEl.scrollWidth > categoryChooserEl.clientWidth + 2) {
+    activeBtn.scrollIntoView({
+      behavior: isFirstRender ? 'auto' : 'smooth',
+      inline: 'nearest',
+      block: 'nearest',
+    });
+  }
+  requestAnimationFrame(updateCategoryScrollState);
 }
 
 async function mountCategoryConverter(catId, selectedId, stage, seq, incomingParams) {

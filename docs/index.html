@@ -95,11 +95,31 @@
 
     <nav class="category-bar" aria-label="Converter categories">
       <div class="category-bar-inner">
-        <div class="category-bar-head">
-          <h2 class="category-bar-title">Choose a Category</h2>
-          <span id="catalog-meta" class="category-bar-meta"></span>
+        <div id="category-scroll-wrap" class="category-scroll-wrap">
+          <button
+            type="button"
+            id="cat-scroll-left"
+            class="cat-scroll-btn cat-scroll-left"
+            aria-label="Scroll categories left"
+            hidden
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <div id="category-chooser" class="category-chooser"></div>
+          <button
+            type="button"
+            id="cat-scroll-right"
+            class="cat-scroll-btn cat-scroll-right"
+            aria-label="Scroll categories right"
+            hidden
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
         </div>
-        <div id="category-chooser" class="category-chooser"></div>
       </div>
     </nav>
 
