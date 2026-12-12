@@ -305,7 +305,7 @@ export const CATEGORIES = [
       { id: 'pbkdf2', name: 'Password → PBKDF2 Key Derivation', short: 'Derive salted keys via Web Crypto PBKDF2', keywords: ['pbkdf2', 'kdf', 'salt'], implemented: true },
       { id: 'jwt', name: 'JWT Decoder & HS256 Signer', short: 'Inspect headers, claims, exp timestamps, and verify/sign locally', keywords: ['jwt', 'token', 'oauth', 'bearer'], implemented: true },
       { id: 'jwk-pem', name: 'JWK ↔ PEM (RSA / EC / OKP)', short: 'Convert public/private keys via SubtleCrypto import/export', keywords: ['jwk', 'pem', 'rsa', 'ecdsa'], implemented: true },
-      { id: 'x509-decoder', name: 'X.509 PEM Certificate Decoder', short: 'Decode PEM / DER certificates & chains into Subject, Issuer, SANs, validity, SPKI pin, fingerprints, and v3 extensions', keywords: ['x509', 'pem', 'cert', 'certificate', 'ssl', 'tls', 'san', 'openssl'], implemented: true },
+      { id: 'x509-decoder', name: 'X.509 & MTC PEM Certificate Decoder', short: 'Decode PEM / DER X.509 & Merkle Tree Certificates (MTC), chains, SANs, Trust Anchor IDs, MTCProofs, SPKI pins, fingerprints, and v3 extensions', keywords: ['x509', 'pem', 'cert', 'certificate', 'ssl', 'tls', 'san', 'openssl', 'mtc', 'merkle', 'plants', 'trust anchor'], implemented: true },
       { id: 'pem-der-hex', name: 'PEM ↔ Base64 / Hex DER (ASN.1 Inspector)', short: 'Strip/wrap PEM armor and inspect ASN.1 structure', keywords: ['pem', 'der', 'asn1', 'x509'], implemented: true },
       { id: 'ssh-key-format', name: 'OpenSSH Public Key ↔ PEM / Fingerprint', short: 'Inspect key type, comment, and SHA-256 fingerprint', keywords: ['ssh', 'ed25519', 'fingerprint'], implemented: true },
     ],

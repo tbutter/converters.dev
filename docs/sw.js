@@ -4,7 +4,7 @@
  * with a stale-while-revalidate strategy so updates apply automatically while working offline.
  */
 
-const CACHE_NAME = 'converters-dev-v1';
+const CACHE_NAME = 'converters-dev-v2';
 
 const PRECACHE_ASSETS = [
   './',
